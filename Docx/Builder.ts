@@ -1,3 +1,5 @@
+import { SaveFormat, ImageManipulator } from 'expo-image-manipulator';
+
 import { FileSystemService } from "../FileService";
 import { TEMP_PATH } from "../Globals";
 
@@ -20,8 +22,9 @@ export class Docx_Builder {
     this.createContentTypesFile();
     this.createRelationshipFolder();
     this.createDocumentFile(document)
+    this.createwebSettingsFile();
     this.createRelationshipFile(imagesFilePath);
-    this.copyImageFilesToMediaFolder({
+    await this.copyImageFilesToMediaFolder({
       imagesFilePath,
       feedback: (message) => o.feedback(message),
     });
@@ -32,6 +35,29 @@ export class Docx_Builder {
       directory: `${this.baseDirectory}/word/document.xml`,
       encoding: 'utf8',
       data: document,
+    })
+  }
+
+  private createwebSettingsFile() {
+    FileSystemService.writeFile({
+      directory: `${this.baseDirectory}/word/webSettings.xml`,
+      encoding: 'utf8',
+      data: (
+        `<w:webSettings ` +
+          `xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" ` +
+          `xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ` +
+          `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ` +
+          `xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" ` + 
+          `xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" ` +
+          `xmlns:w16cex="http://schemas.microsoft.com/office/word/2018/wordml/cex" ` +
+          `xmlns:w16cid="http://schemas.microsoft.com/office/word/2016/wordml/cid" ` +
+          `xmlns:w16="http://schemas.microsoft.com/office/word/2018/wordml" ` +
+          `xmlns:w16du="http://schemas.microsoft.com/office/word/2023/wordml/word16du" ` + 
+          `xmlns:w16sdtdh="http://schemas.microsoft.com/office/word/2020/wordml/sdtdatahash" ` +
+          `xmlns:w16sdtfl="http://schemas.microsoft.com/office/word/2024/wordml/sdtformatlock" ` + 
+          `xmlns:w16se="http://schemas.microsoft.com/office/word/2015/wordml/symex" mc:Ignorable="w14 w15 w16se w16cid w16 w16cex w16sdtdh w16sdtfl w16du" ` +
+        `/>`
+      ),
     })
   }
 
@@ -53,21 +79,46 @@ export class Docx_Builder {
     })
   }
 
-  private copyImageFilesToMediaFolder(o: {
+  private async copyImageFilesToMediaFolder(o: {
     imagesFilePath: string,
     feedback: (message: string) => void
   }) {
     const { imagesFilePath } = o;
     const imageFiles = Docx_Utils.listImageFiles(imagesFilePath);
     FileSystemService.createDirectory({ directory: `${this.baseDirectory}/word/media` });
-    imageFiles.forEach((fileName) => {
-      o.feedback(`Copying image file: ${fileName}`);
+    for (const fileName of imageFiles) {
+
+      o.feedback(`Processing image file: ${fileName}`);
+      const originalFilePath = `${imagesFilePath}/${fileName}`;
+      const context = ImageManipulator.manipulate(originalFilePath)
+
+      o.feedback(`Resizing image file: ${fileName}`);
+      context.resize({ width: 1920 });
+
+      o.feedback(`Compressing and saving image file: ${fileName}`);
+      const ref = (await context.renderAsync()).saveAsync({
+        base64: true,
+        compress: 0.8,
+        format: SaveFormat.JPEG
+      })
+
+      o.feedback(`Copying manipulated image file to docx media folder: ${fileName}`);
+      const data = FileSystemService.readFile({
+        directory: (await ref).uri,
+        encoding: 'base64'
+      });
+
+      if (!data) {
+        throw new Error(`Failed to read manipulated image file: ${(await ref).uri}`);
+      }
+
+      o.feedback(`Copying manipulated image file to docx media folder: ${fileName}`);
       FileSystemService.writeFile({
         directory: `${this.baseDirectory}/word/media/${fileName}`,
         encoding: 'base64',
-        data: Docx_Utils.readImageFile(`${imagesFilePath}/${fileName}`),
+        data: data,
       })
-    });
+    }
   }
 
   private createContentTypesFile() {
@@ -85,6 +136,7 @@ export class Docx_Builder {
           `<Default Extension="xml" ContentType="application/xml"/>` +
           `<Default Extension="jpg" ContentType="image/jpeg"/>` +
           `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>` +
+          `<Override PartName="/word/webSettings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.webSettings+xml"/>` +
         `</Types>`    
       )
     })
@@ -125,4 +177,8 @@ class Docx_Utils {
     }
     return fileData;
   }
+}
+
+function manipulate(originalFilePath: string, arg1: { resize: { width: number; }; }[], arg2: { compress: number; format: any; }) {
+  throw new Error('Function not implemented.');
 }

@@ -3,7 +3,7 @@ import { Directory, File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 
-import { Zip } from './Zip';
+import { Zip } from './Zip/Zip';
 import { APP_ROOT_PATH, IMAGES_PATH, TEMP_PATH } from './Globals';
 import { FileSystemService } from './FileService';
 import { Docx } from './Docx';

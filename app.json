@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "FileSystemFileBase64SyncError",
-    "slug": "FileSystemFileBase64SyncError",
+    "name": "DocxCreateAndShare",
+    "slug": "DocxCreateAndShare",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
